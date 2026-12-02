@@ -1,0 +1,4414 @@
+{
+  "info": {
+    "name": "ProjectManagement — функціональні тести REST API",
+    "description": "Запускати всю колекцію з початку на ізольованому сервері scripts/start-postman.ps1. Контрольний графік і звіти використовують фіксовану дату 02.12.2026.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Автентифікація та авторизація",
+      "item": [
+        {
+          "name": "Перевірити тестовий сервер та отримати токен",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('fixtureReady');",
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!true && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "  pm.environment.set('fixtureReady','yes');",
+                  "  pm.environment.set('runId',Date.now().toString(36)+Math.random().toString(36).slice(2,8));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Завершити поточну сесію",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/logout"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити читання профілю без сесії",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/me"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити вхід без CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{adminUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити неправильний пароль",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{adminUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "invalid-{{runId}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Увійти як адміністратор",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{adminUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити роль і логін ADMIN",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Активна сесія відповідає потрібному користувачу\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.equal('ADMIN');",
+                  "  pm.expect(data.username).to.equal(pm.variables.replaceIn(\"{{adminUsername}}\"));",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.employeeId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/me"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Адміністрування користувачів і працівників",
+      "item": [
+        {
+          "name": "Створити розробника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"employeeDev\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Розробник {{runId}}\",\n  \"position\": \"Розробник\",\n  \"specialization\": \"Вебпортал\",\n  \"email\": \"dev-{{runId}}@example.test\",\n  \"dailyWorkHours\": 8,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити тестувальника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"employeeQa\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Тестувальник {{runId}}\",\n  \"position\": \"Тестувальник\",\n  \"specialization\": \"Вебпортал\",\n  \"email\": \"qa-{{runId}}@example.test\",\n  \"dailyWorkHours\": 8,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити неактивного працівника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"employeeInactive\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Консультант {{runId}}\",\n  \"position\": \"Консультант\",\n  \"specialization\": \"Вебпортал\",\n  \"email\": \"inactive-{{runId}}@example.test\",\n  \"dailyWorkHours\": 8,\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Оновити спеціалізацію розробника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"employeeDev\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees/{{employeeDev}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Розробник {{runId}}\",\n  \"position\": \"Розробник\",\n  \"specialization\": \"Розроблення вебпорталу\",\n  \"email\": \"dev-{{runId}}@example.test\",\n  \"dailyWorkHours\": 8,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити дубль електронної пошти",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/employees",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Розробник {{runId}}\",\n  \"position\": \"Розробник\",\n  \"specialization\": \"Вебпортал\",\n  \"email\": \"dev-{{runId}}@example.test\",\n  \"dailyWorkHours\": 8,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити записи працівників",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Працівники мають правильний стан і спеціалізацію\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  const dev=data.find(e=>e.id===Number(pm.environment.get('employeeDev')));",
+                  "  pm.expect(dev).to.include({active:true,daily_work_hours:8,specialization:'Розроблення вебпорталу'});",
+                  "  pm.expect(data.find(e=>e.id===Number(pm.environment.get('employeeInactive'))).active).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити обліковий запис розробника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"userDev\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"worker-{{runId}}\",\n  \"role\": \"EMPLOYEE\",\n  \"employeeId\": {{employeeDev}},\n  \"enabled\": true,\n  \"password\": \"{{workerPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Вимкнути обліковий запис розробника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"userDev\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{userDev}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"worker-{{runId}}\",\n  \"role\": \"EMPLOYEE\",\n  \"employeeId\": {{employeeDev}},\n  \"enabled\": false,\n  \"password\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити вимкнений обліковий запис",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Обліковий запис вимкнено, хеш пароля відсутній\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  const u=data.find(v=>v.id===Number(pm.environment.get('userDev')));",
+                  "  pm.expect(u).to.include({enabled:false,role:'EMPLOYEE',employee_id:Number(pm.environment.get('employeeDev'))});",
+                  "  pm.expect(u).not.to.have.property('password_hash');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Увімкнути обліковий запис розробника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"userDev\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users/{{userDev}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"worker-{{runId}}\",\n  \"role\": \"EMPLOYEE\",\n  \"employeeId\": {{employeeDev}},\n  \"enabled\": true,\n  \"password\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Адміністратор не має доступу до проєктів",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Створення проєктів та формування команд",
+      "item": [
+        {
+          "name": "Завершити поточну сесію",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/logout"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Увійти як менеджер",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{managerUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{managerPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити роль і логін MANAGER",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Активна сесія відповідає потрібному користувачу\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.equal('MANAGER');",
+                  "  pm.expect(data.username).to.equal(pm.variables.replaceIn(\"{{managerUsername}}\"));",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.employeeId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/me"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити дедлайн перед початком",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Вебпортал {{runId}}\",\n  \"description\": \"Контрольний проєкт Postman\",\n  \"customer\": \"Навчальний замовник\",\n  \"startDate\": \"2026-11-23\",\n  \"deadline\": \"2026-11-20\",\n  \"priority\": \"HIGH\",\n  \"members\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити проєкт вебпорталу",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"projectPortal\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Вебпортал {{runId}}\",\n  \"description\": \"Контрольний проєкт Postman\",\n  \"customer\": \"Навчальний замовник\",\n  \"startDate\": \"2026-11-23\",\n  \"deadline\": \"2026-12-08\",\n  \"priority\": \"HIGH\",\n  \"members\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити неактивного учасника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Вебпортал {{runId}}\",\n  \"description\": \"Контрольний проєкт Postman\",\n  \"customer\": \"Навчальний замовник\",\n  \"startDate\": \"2026-11-23\",\n  \"deadline\": \"2026-12-08\",\n  \"priority\": \"HIGH\",\n  \"members\": [\n    {{employeeInactive}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Сформувати команду вебпорталу",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"projectPortal\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Вебпортал {{runId}}\",\n  \"description\": \"Контрольний проєкт Postman\",\n  \"customer\": \"Навчальний замовник\",\n  \"startDate\": \"2026-11-23\",\n  \"deadline\": \"2026-12-08\",\n  \"priority\": \"HIGH\",\n  \"members\": [\n    {{employeeDev}},\n    {{employeeQa}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити команду чернетки",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Команда складається з двох активних учасників\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.include({status:'PLANNED',start_date:'2026-11-23',deadline:'2026-12-08'});",
+                  "  pm.expect(data.team.map(member=>member.id)).to.have.members(['employeeDev','employeeQa'].map(key=>Number(pm.environment.get(key))));",
+                  "  pm.expect(data.tasks).to.deep.equal([]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Створення завдань і призначення виконавців",
+      "item": [
+        {
+          "name": "Відхилити виконавця поза командою",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Поза командою\",\n  \"description\": \"Контрольна робота Поза командою\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 1,\n  \"effort\": 8,\n  \"employeeId\": {{employeeInactive}},\n  \"predecessors\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити чернетку завдання без виконавця",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"taskTemp\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Тимчасова чернетка\",\n  \"description\": \"Контрольна робота Тимчасова чернетка\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 1,\n  \"effort\": 8,\n  \"employeeId\": null,\n  \"predecessors\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити чернетку без виконавця",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Завдання існує без призначення\", () => {",
+                  "  const data = pm.response.json();",
+                  "  const task=data.tasks.find(item=>item.id===Number(pm.environment.get('taskTemp')));",
+                  "  pm.expect(task).to.include({employee_id:null,status:'TODO',planned_duration:1});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Архівувати тимчасову чернетку",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskTemp}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити та призначити завдання A",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"taskA\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"A\",\n  \"description\": \"Контрольна робота A\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 2,\n  \"effort\": 16,\n  \"employeeId\": {{employeeQa}},\n  \"predecessors\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити та призначити завдання B",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"taskB\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"B\",\n  \"description\": \"Контрольна робота B\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 5,\n  \"effort\": 40,\n  \"employeeId\": {{employeeDev}},\n  \"predecessors\": [\n    {{taskA}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити та призначити завдання C",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"taskC\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"C\",\n  \"description\": \"Контрольна робота C\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 3,\n  \"effort\": 24,\n  \"employeeId\": {{employeeQa}},\n  \"predecessors\": [\n    {{taskA}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити та призначити завдання D",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"taskD\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"D\",\n  \"description\": \"Контрольна робота D\",\n  \"priority\": \"HIGH\",\n  \"duration\": 4,\n  \"effort\": 32,\n  \"employeeId\": {{employeeQa}},\n  \"predecessors\": [\n    {{taskB}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити та призначити завдання E",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"taskE\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"E\",\n  \"description\": \"Контрольна робота E\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 2,\n  \"effort\": 16,\n  \"employeeId\": {{employeeQa}},\n  \"predecessors\": [\n    {{taskC}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Створити та призначити завдання F",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повернуто ідентифікатор запису\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(Number.isSafeInteger(data) && data>0).to.equal(true);",
+                  "  pm.environment.set(\"taskF\",String(data));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"F\",\n  \"description\": \"Контрольна робота F\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 1,\n  \"effort\": 8,\n  \"employeeId\": {{employeeQa}},\n  \"predecessors\": [\n    {{taskD}},\n    {{taskE}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити видалення учасника з призначеними завданнями",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Вебпортал {{runId}}\",\n  \"description\": \"Контрольний проєкт Postman\",\n  \"customer\": \"Навчальний замовник\",\n  \"startDate\": \"2026-11-23\",\n  \"deadline\": \"2026-12-08\",\n  \"priority\": \"HIGH\",\n  \"members\": [\n    {{employeeDev}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Залежності та виявлення циклів",
+      "item": [
+        {
+          "name": "Відхилити цикл F → A",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskA}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"A\",\n  \"description\": \"Контрольна робота A\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 2,\n  \"effort\": 16,\n  \"employeeId\": {{employeeQa}},\n  \"predecessors\": [\n    {{taskF}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити збережені залежності після відхилення циклу",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Граф збігається з контрольним і не містить архівної чернетки\", () => {",
+                  "  const data = pm.response.json();",
+                  "  const edges={A:[],B:['A'],C:['A'],D:['B'],E:['C'],F:['D','E']};",
+                  "  pm.expect(data.tasks.map(t=>t.name)).to.have.members(Object.keys(edges));",
+                  "  for (const t of data.tasks) pm.expect(t.predecessors).to.have.members(edges[t.name].map(key=>Number(pm.environment.get('task'+key))));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Календарне планування та прогноз вебпорталу",
+      "item": [
+        {
+          "name": "Затвердити початковий план",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/status/IN_PROGRESS"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити CPM та резерви часу",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Початкові строки, резерви і критичний шлях збігаються з розрахунком\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.status).to.equal('IN_PROGRESS');",
+                  "  pm.expect(data.baseline_approved_at).to.be.a('string');",
+                  "  pm.expect(data.baseline_finish_date).to.equal('2026-12-08');",
+                  "  pm.expect(data.duration.initial).to.equal(12);",
+                  "  const slots={A:[0,2,0,2,0],B:[2,7,2,7,0],C:[2,5,6,9,4],D:[7,11,7,11,0],E:[5,7,9,11,4],F:[11,12,11,12,0]};",
+                  "  pm.expect(data.calendar.map(t=>t.name)).to.have.members(Object.keys(slots));",
+                  "  for(const t of data.calendar) pm.expect([t.early_start,t.early_finish,t.late_start,t.late_finish,t.total_float]).to.deep.equal(slots[t.name]);",
+                  "  pm.expect(data.calendar.filter(t=>t.total_float===0).map(t=>t.name).join('–')).to.equal('A–B–D–F');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити нове завдання після затвердження",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Додаткова робота\",\n  \"description\": \"Контрольна робота Додаткова робота\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 1,\n  \"effort\": 8,\n  \"employeeId\": {{employeeDev}},\n  \"predecessors\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити зміну затвердженої тривалості",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskB}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"B\",\n  \"description\": \"Контрольна робота B\",\n  \"priority\": \"MEDIUM\",\n  \"duration\": 6,\n  \"effort\": 40,\n  \"employeeId\": {{employeeDev}},\n  \"predecessors\": [\n    {{taskA}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Завершити A 24 листопада",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Postman-Date",
+                "value": "2026-11-24"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskA}}/progress",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"progress\": 100,\n  \"remainingDuration\": 0,\n  \"remainingEffort\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Відхилити завчасний початок C",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Пояснення помилки', () => pm.expect(pm.response.json().message).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Postman-Date",
+                "value": "2026-11-24"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskC}}/progress",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"progress\": 100,\n  \"remainingDuration\": 0,\n  \"remainingEffort\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Завершити C 27 листопада",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Postman-Date",
+                "value": "2026-11-27"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskC}}/progress",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DONE\",\n  \"progress\": 100,\n  \"remainingDuration\": 0,\n  \"remainingEffort\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Оновити залишкову оцінку B 2 грудня",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskB}}/progress",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"progress\": 20,\n  \"remainingDuration\": 4,\n  \"remainingEffort\": 48\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити прогноз календаря",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Прогноз становить 16 робочих днів при початкових 12\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.today).to.equal('2026-12-02');",
+                  "  pm.expect(data.duration).to.deep.equal({initial:12,forecast:16});",
+                  "  pm.expect(data.finish).to.equal('2026-12-14');",
+                  "  pm.expect(data.lateDays).to.equal(4);",
+                  "  const tasks=Object.fromEntries(data.tasks.map(t=>[t.name,t]));",
+                  "  pm.expect(tasks.A.actual_finish_date).to.equal('2026-11-24');",
+                  "  pm.expect(tasks.C.actual_finish_date).to.equal('2026-11-27');",
+                  "  pm.expect(tasks.B).to.include({forecast_start:'2026-12-02',remaining_duration:4,overdue:true,critical:true});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Прогрес і календарний ризик",
+      "item": [
+        {
+          "name": "Зіставити прогрес і ризик із контрольними числами",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"План 70,59%, факт 35,29%, відставання 35,29 і ризик 31,18\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.progress.planned).to.be.closeTo(70.59,0.01);",
+                  "  pm.expect(data.progress.actual).to.be.closeTo(35.29,0.01);",
+                  "  pm.expect(data.progress.lag).to.be.closeTo(35.29,0.01);",
+                  "  pm.expect(data.risk.index).to.be.closeTo(31.18,0.01);",
+                  "  pm.expect(data.risk.d).to.be.closeTo(4/12,0.00001);",
+                  "  pm.expect(data.risk.c).to.be.closeTo(1/4,0.00001);",
+                  "  pm.expect(data.risk.p).to.be.closeTo(6/17,0.00001);",
+                  "  pm.expect(data.risk.level).to.equal('Середній');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Аналіз завантаженості",
+      "item": [
+        {
+          "name": "Перевірити навантаження розробника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"48 годин роботи, 40 доступних, 8 надлишкових\", () => {",
+                  "  const data = pm.response.json();",
+                  "  const load=data.team.find(p=>p.id===Number(pm.environment.get('employeeDev'))).load;",
+                  "  pm.expect(load).to.deep.equal({hours:48,capacity:40,percent:120,excess:8});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Управлінські рекомендації",
+      "item": [
+        {
+          "name": "Перевірити п’ять рекомендацій вебпорталу",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Спрацювали правила R1, R2, R4, R5 і R6\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.advice.map(row=>row.rule)).to.have.members(['R1','R2','R4','R5','R6']);",
+                  "  pm.expect(data.advice).to.have.lengthOf(5);",
+                  "  for(const row of data.advice) for(const field of ['importance','subject','action','reason']) pm.expect(row[field]).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.advice.find(row=>row.rule==='R2').subject).to.equal('B');",
+                  "  pm.expect(data.advice.find(row=>row.rule==='R6').subject).to.equal('D');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Робочий простір працівника",
+      "item": [
+        {
+          "name": "Завершити поточну сесію",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/logout"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Увійти як розробник",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "worker-{{runId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{workerPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити роль і логін EMPLOYEE",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Активна сесія відповідає потрібному користувачу\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.equal('EMPLOYEE');",
+                  "  pm.expect(data.username).to.equal(pm.variables.replaceIn(\"worker-{{runId}}\"));",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.employeeId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/me"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити проєкти працівника",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Список містить лише проєкт, до якого додано розробника\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.map(p=>p.id)).to.deep.equal([Number(pm.environment.get('projectPortal'))]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити власне завдання й календарні поля",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Працівник бачить лише B та поля власного прогнозу\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.tasks.map(t=>t.name)).to.deep.equal(['B']);",
+                  "  pm.expect(data.tasks[0]).to.include({name:'B',status:'IN_PROGRESS',progress:20,forecast_start:'2026-12-02',forecast_finish:'2026-12-07',overdue:true});",
+                  "  for(const key of ['risk','calendar','team','duration','advice']) pm.expect(data).not.to.have.property(key);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити персональне навантаження",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Повертається навантаження поточного працівника\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.deep.equal({hours:48,capacity:40,percent:120,excess:8});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/personal-load"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Завантажити історію власного завдання",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Історія містить зміни статусу і прогресу\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  pm.expect(data.some(h=>h.field_name==='progress'&&h.new_value==='20')).to.equal(true);",
+                  "  pm.expect(data.some(h=>h.field_name==='status'&&h.new_value==='IN_PROGRESS')).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskB}}/history"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Розмежування прав доступу",
+      "item": [
+        {
+          "name": "Працівник не читає довідник користувачів",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/users"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Працівник не читає довідник працівників",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/employees"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Працівник не читає історію чужого завдання",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskD}}/history"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Працівник не змінює чуже завдання",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/tasks/{{taskD}}/progress",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\",\n  \"progress\": 20,\n  \"remainingDuration\": 4,\n  \"remainingEffort\": 48\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Працівник не змінює склад команди",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Вебпортал {{runId}}\",\n  \"description\": \"Контрольний проєкт Postman\",\n  \"customer\": \"Навчальний замовник\",\n  \"startDate\": \"2026-11-23\",\n  \"deadline\": \"2026-12-08\",\n  \"priority\": \"HIGH\",\n  \"members\": [\n    {{employeeDev}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Працівник не формує менеджерський звіт",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/reports/risk"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Завершити поточну сесію",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/logout"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Увійти як інший менеджер",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{otherManagerUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{otherManagerPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити роль і логін MANAGER",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Активна сесія відповідає потрібному користувачу\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.equal('MANAGER');",
+                  "  pm.expect(data.username).to.equal(pm.variables.replaceIn(\"{{otherManagerUsername}}\"));",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.employeeId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/me"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити список іншого менеджера",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Чужий проєкт відсутній у списку\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  pm.expect(data.some(p=>p.id===Number(pm.environment.get('projectPortal')))).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Інший менеджер не читає вебпортал",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Інший менеджер не змінює вебпортал",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Вебпортал {{runId}}\",\n  \"description\": \"Контрольний проєкт Postman\",\n  \"customer\": \"Навчальний замовник\",\n  \"startDate\": \"2026-11-23\",\n  \"deadline\": \"2026-12-08\",\n  \"priority\": \"HIGH\",\n  \"members\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 Звіти та експорт Excel",
+      "item": [
+        {
+          "name": "Завершити поточну сесію",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/logout"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Увійти як менеджер проєкту",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{managerUsername}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{managerPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Отримати токен CSRF",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Ізольований сервер повернув токен і назву заголовка\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(pm.response.headers.get('X-ProjectManagement-Test')).to.equal('postman');",
+                  "  pm.expect(data.token).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.header).to.equal('X-CSRF-TOKEN');",
+                  "  pm.environment.set('csrfToken',data.token);",
+                  "  pm.environment.set('csrfHeader',data.header);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/csrf"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити роль і логін MANAGER",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Активна сесія відповідає потрібному користувачу\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.role).to.equal('MANAGER');",
+                  "  pm.expect(data.username).to.equal(pm.variables.replaceIn(\"{{managerUsername}}\"));",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.employeeId).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/me"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Звіт про статус завдань із пошуком",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Пошук залишає завдання B з прогресом 20%\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.headers).to.deep.equal(['Завдання','Планове завершення','Прогноз','Прогрес','Виконавець']);",
+                  "  pm.expect(data.rows).to.have.lengthOf(1);",
+                  "  pm.expect(data.rows[0].slice(0,4)).to.deep.equal(['B','2026-12-01','2026-12-07',0.2]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/reports/status?search=B"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Звіт про ризик",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Звіт містить індекс, запізнення та п’ять рекомендацій\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.headers).to.have.lengthOf(3);",
+                  "  pm.expect(data.rows).to.have.lengthOf(7);",
+                  "  pm.expect(data.rows[0][2]).to.be.closeTo(31.18,0.01);",
+                  "  pm.expect(data.rows[1][2]).to.equal(4);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/reports/risk"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Звіт про зайнятість",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Рядок B містить години навантаження розробника\", () => {",
+                  "  const data = pm.response.json();",
+                  "  pm.expect(data.headers).to.include('Перевантаження, год');",
+                  "  pm.expect(data.rows.find(row=>row[1]==='B').slice(3)).to.deep.equal([48,40,8]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/reports/work"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Експортувати звіт статусу у XLSX",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Відповідь містить файл Excel з очікуваною назвою\", () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('project-'+pm.environment.get('projectPortal')+'-status.xlsx');",
+                  "  pm.expect(pm.response.text().slice(0,2)).to.equal('PK');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/reports/status/xlsx"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Експортувати звіт ризику у XLSX",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Відповідь містить файл Excel з очікуваною назвою\", () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('project-'+pm.environment.get('projectPortal')+'-risk.xlsx');",
+                  "  pm.expect(pm.response.text().slice(0,2)).to.equal('PK');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/reports/risk/xlsx"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Експортувати звіт зайнятості у XLSX",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 200', () => pm.response.to.have.status(200));",
+                  "pm.test(\"Відповідь містить файл Excel з очікуваною назвою\", () => {",
+                  "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');",
+                  "  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('project-'+pm.environment.get('projectPortal')+'-work.xlsx');",
+                  "  pm.expect(pm.response.text().slice(0,2)).to.equal('PK');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/projects/{{projectPortal}}/reports/work/xlsx"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Завершити поточну сесію",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}",
+                  "pm.request.headers.upsert({key: pm.environment.get('csrfHeader'), value: pm.environment.get('csrfToken')});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 204', () => pm.response.to.have.status(204));",
+                  "pm.test('Тіло відповіді порожнє', () => pm.expect(pm.response.text()).to.equal(''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/logout"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Перевірити закриття сесії",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const base = pm.variables.get('baseUrl');",
+                  "if (base !== 'http://127.0.0.1:8088' || (!false && pm.environment.get('fixtureReady') !== 'yes')) {",
+                  "  pm.request.url.update('http://127.0.0.1:0/');",
+                  "  pm.execution.setNextRequest(null);",
+                  "  if (pm.execution.skipRequest) pm.execution.skipRequest();",
+                  "  throw new Error('Запустіть ізольований сервер і всю колекцію з початку.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Код відповіді 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Захищені дані відсутні у відповіді', () => { if (pm.response.text()) { const body=pm.response.json(); pm.expect(body).to.have.property('message'); pm.expect(body).not.to.have.property('tasks'); } });",
+                  "pm.test(\"Завершено сеанс тестового запуску\", () => {",
+                  "  for(const key of [\"employeeDev\",\"employeeQa\",\"employeeInactive\",\"userDev\",\"projectPortal\",\"taskTemp\",\"taskA\",\"taskB\",\"taskC\",\"taskD\",\"taskE\",\"taskF\",\"csrfHeader\",\"csrfToken\",\"fixtureReady\",\"runId\"]) pm.environment.unset(key);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/me"
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        }
+      ]
+    }
+  ]
+}
